@@ -278,17 +278,24 @@ export function childFailure(result, elapsedMs) {
     const code = match[1] ?? 'OTHER'
     tarEntryWarningCount++; tarEntryErrnoCounts[code] = (tarEntryErrnoCounts[code] ?? 0) + 1
   }
+  const countCapturedWarning = (pattern) => {
+    if (tarEntryWarningEvidence === 'unknown') return null
+    let count = 0
+    while (pattern.test(stderr)) count++
+    return count
+  }
+  const tarballCacheRefreshCount = countCapturedWarning(/^npm (?:warn|WARN) tarball cached data for [^\r\n]+ seems to be corrupted\. Refreshing cache\.\r?$/gm)
+  const tarballRetryCount = countCapturedWarning(/^npm (?:warn|WARN) tarball tarball data for [^\r\n]+ seems to be corrupted\. Trying again\.\r?$/gm)
+  const tarBadArchiveCount = countCapturedWarning(/^npm (?:warn|WARN) tar TAR_BAD_ARCHIVE(?= |\r?$)/gm)
   return { elapsedMs, processErrorCode: result.error ? (['ETIMEDOUT', 'ENOBUFS', 'ENOENT', 'EACCES', 'EPERM'].includes(result.error.code) ? result.error.code : 'UNKNOWN') : null,
     signal: ['SIGTERM', 'SIGKILL', 'SIGABRT'].includes(result.signal) ? result.signal : null, npmErrorCodes, registryHttpStatuses,
-    tarEntryWarningEvidence, tarEntryWarningCount, tarEntryErrnoCounts,
+    tarEntryWarningEvidence, tarEntryWarningCount, tarEntryErrnoCounts, tarballCacheRefreshCount, tarballRetryCount, tarBadArchiveCount,
     stdoutBytes: Buffer.byteLength(String(result.stdout ?? '')), stderrBytes: Buffer.byteLength(stderr) }
 }
 
-const WINDOWS_INSTALL_POOL_ENV = '32'
-export function ciChildEnvironment(env, id, npm, gracefulVersion, nodePlatform = platform()) {
+export function ciChildEnvironment(env, id, npm, gracefulVersion) {
   if (id !== 'exact-sdk-and-candidate-fixture-install') return env
-  return { ...env, DOCTOR_CI_NPM_PHASES: '1', DOCTOR_CI_NPM_CLI: npm, DOCTOR_CI_GRACEFUL_FS_VERSION: gracefulVersion ?? '',
-    ...(nodePlatform === 'win32' ? { UV_THREADPOOL_SIZE: WINDOWS_INSTALL_POOL_ENV } : {}) }
+  return { ...env, DOCTOR_CI_NPM_PHASES: '1', DOCTOR_CI_NPM_CLI: npm, DOCTOR_CI_GRACEFUL_FS_VERSION: gracefulVersion ?? '' }
 }
 
 function npmCli() {
@@ -345,8 +352,8 @@ async function main() {
       const npm = npmCli()
       assert(npm, 'setup-node npm CLI required')
       report.runtime.npm = json(join(dirname(npm), '../package.json')).version
-      report.runtime.installExperiment = { name: platform() === 'win32' ? 'windows-install-pool32' : 'non-windows-default',
-        requestedUvThreadpoolSizeEnv: platform() === 'win32' ? WINDOWS_INSTALL_POOL_ENV : null,
+      report.runtime.installExperiment = { name: 'cache-warning-default',
+        requestedUvThreadpoolSizeEnv: null,
         baselineRunId: 42464092595, baselineSourceSha256: '1ac0856db923c611bbf129e586dc9986f9549a389fb5e66408e730d7ba37db37' }
       try {
         const graceful = json(join(dirname(npm), '../node_modules/graceful-fs/package.json'))
