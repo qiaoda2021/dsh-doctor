@@ -4,7 +4,7 @@ This is a maintainer-only GitHub source surface. None of `ci/` or `.github/` shi
 
 ## Execution
 
-The fixed workflow runs ubuntu-24.04, macos-15 and windows-2022 × Node 22.19.0 / 24 × Host 0.2.1-rc.2 / 0.2.1-rc.4. The receipt records actual OS release, architecture, Node and loaded package versions. Node 24 means the actual 24.x selected by setup-node, not an invented patch version. GitHub cancelled the preceding macos-14 jobs before execution because that runner configuration was unsupported; macos-15 is the documented standard arm64 label. This changes the current native runner target, not historical macos-14 evidence or product support claims. See [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+The fixed workflow runs ubuntu-24.04, macos-15 and windows-2025 × Node 22.19.0 / 24 × Host 0.2.1-rc.2 / 0.2.1-rc.4. The receipt records actual OS release, architecture, Node and loaded package versions. Node 24 means the actual 24.x selected by setup-node, not an invented patch version. GitHub cancelled the preceding macos-14 jobs before execution because that runner configuration was unsupported; macos-15 is the documented standard arm64 label. This changes the current native runner target, not historical macos-14 evidence or product support claims. The Windows Server 2025 comparison uses the same installation contract; it does not replace the historical Windows Server 2022 timeout evidence or establish Server 2022 compatibility. See [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 ```sh
 node ci/compatibility.mjs --host 0.2.1-rc.2 --output "$RUNNER_TEMP/doctor-summary"
