@@ -4,8 +4,7 @@ DSH 环境诊断与用户确认修复插件。安装启用后自动体检运行�
 
 **默认扫描不修改用户配置。修复先预览具体方案，再由用户同意，之后才备份、执行和复检。** 诊断本身使用本地规则，不要求配置本插件作者的 GPT、DeepSeek 或其他模型 API key。
 
-当前候选版本：**0.9.0-beta.10**。预发布包用于验证通用安装与修复闭环；已验证与待验证的边界见下文。
-
+当前公开预发布版本：**0.9.0-beta.11**（prerelease）。
 
 ## 保留：界面故障定位
 
@@ -18,11 +17,11 @@ DSH 环境诊断与用户确认修复插件。安装启用后自动体检运行�
 
 ## 安装与首次使用
 
-1. 从本仓库 [Releases](<https://github.com/qiaoda2021/dsh-doctor/releases>) 下载本版本 `dsh-doctor-0.9.0-beta.10.tgz` 并保留为文件。安装时无需自行编辑 DSH 的 profile 清单或 lockfile。
+1. 从本仓库 [Releases](<https://github.com/qiaoda2021/dsh-doctor/releases>) 下载本版本 `dsh-doctor-0.9.0-beta.11.tgz` 并保留为文件。安装时无需自行编辑 DSH 的 profile 清单或 lockfile。
 2. 在 DSH 的插件管理入口安装该本地包并启用。支持插件管理工具的会话也可使用下列参数，将占位路径替换为下载文件的绝对路径：
 
    ```json
-   { "action": "install_bundle", "target": "file:/ABSOLUTE/PATH/dsh-doctor-0.9.0-beta.10.tgz" }
+   { "action": "install_bundle", "target": "file:/ABSOLUTE/PATH/dsh-doctor-0.9.0-beta.11.tgz" }
    ```
 
    Windows 的 file 路径使用正斜杠。升级以插件管理器的结果为准；若提示重启，重启 DSH；已打开的 GUI 还应刷新页面。
@@ -57,18 +56,34 @@ DSH 环境诊断与用户确认修复插件。安装启用后自动体检运行�
 | `strip-bom` | 当前 profile 的 `package.json` 或 `cordis.patch.yml` | 仅去掉开头的 UTF-8 BOM；不重序列化 JSON、不扩大到其他文件 |
 | `secret-cleanup` | 受支持的本地 DSH 日志 | 先列范围，延后近期活动文件；覆盖不完整则显示 partial，不宣称全部清净 |
 | `plugin-enable` | 原生管理器中一个可寻址的禁用前端条目 | 仅在 bundle 仍启用且有明确前端声明时提供；target 使用真实 entryId；不自动重装、降版或重启 |
+| `plugin-quarantine` | 当前 profile 的 `cordis.patch.yml` | 仅对非核心异常条目写入 `disabled: true`（不删包，保留注释与 `!!js` 标签），`dsh-doctor`/`connection`/`layout`/`settings` 等核心条目硬保护不可隔离 |
+| `compat-exempt` | 当前 profile 的 `package.json`（`dsh.profile.compat`） | 针对加载期兼容冲突写入精确版本豁免（不绕过未确认范围），支持一键回滚 |
+| `workspace-exclude` | 当前 profile 的 `package.json`（`dsh.profile.workspace`） | 针对发布年龄校验补全可信包白名单，用户确认后写入并支持回滚 |
+| `session-archive` | 当前 DSH home 下已检出损坏的单个会话文件 | 将损坏会话移至独立归档目录隔离（不直接删除），支持一键还原回滚 |
 
-备份可能包含修复前的敏感配置或日志，**只保留在本地**，不要连同备份、执行记录或原始诊断目录上传 GitHub。提交问题时优先使用插件生成的脱敏导出，并自行检查导出内容。
+备份可能包含修复前的敏感配置或日志，**只保留在本地**，不要连同备份、执行记录或原始诊断目录上传 GitHub。提交问题时优先使用插件生成的脱敏导出或脱敏求助报告，并自行检查导出内容。
 
-## 对话与命令
+## 对话、命令与离线救援 CLI
 
-- `dsh_doctor`：扫描、分组覆盖、来源、脱敏导出与历史；可传 `candidateDir` 只读预检本地包目录。问题数据保留适用修复准备动作。
+- `dsh_doctor`：扫描、分组覆盖、来源、按症状分诊（`symptom`）、脱敏导出与求助摘要（`format: "discussion"`）；可传 `candidateDir` 只读预检本地包目录。
 - `dsh_repair`：`list / prepare / preview / apply / rollback / history`；apply 和 rollback 走真实用户确认。
-- `/doctor`：本人命令体检及覆盖；`/doctor preflight "本地候选包目录"` 看声明预检；`/doctor history` 看导出记录；`/doctor export json` 导出脱敏 JSON。
+- `/doctor`：本人命令体检及覆盖；`/doctor preflight "本地候选包目录"` 看声明预检；`/doctor triage [症状]` 按症状分诊；`/doctor discussion` 生成脱敏可粘贴求助报告；`/doctor baseline|diff|verify|mute|unmute|muted` 持续治理；`/doctor tax` 查看插件上下文与热路径开销；`/doctor export json` 导出脱敏 JSON。
+- **离线 CLI（DSH 无法启动时可用）**：
+  - `dsh-doctor scan [--envelope]`：运行体检（`--envelope` 输出社区 `dsh-doctor/v1` 信封，退出码 `0/1/2`）
+  - `dsh-doctor boot [--import-probe]`：离线启动预检（静态检查缺失 `dsh.bundle.patch`、重复 id、BOM、YAML 语法；`--import-probe` 在隔离子进程测模块导入）
+  - `dsh-doctor checkpoint [create|list|diff <id>]` & `rollback <id> --yes`：轻量配置快照（不含 `node_modules`/凭据/会话），回滚前自动先备份当前态
+  - `dsh-doctor quarantine <entryId> --yes` / `unquarantine <entryId> --yes`：可逆隔离或恢复异常插件条目
 
 在对话里可直接说：“检查 DSH 环境，把支持修复的问题先列方案，等我确认再执行。”
 
 准备快照 15 分钟后过期。代理地址含账号密码、越界目标、链接目标、计划篡改和写前文件漂移都不会直接执行，需先核对并重新准备。
+
+## 诊断覆盖与持续治理
+
+- **静态配置与模型真坑（只读）**：检查补丁覆写丢字段（`config-clobber`）、拼错或失效补丁（`dead-patch` 含拼写提示）、重复 `id`、前端 `exports["./client"]` 缺失、`openai-*` 缺 `/v1` 与 `anthropic-messages` 误带 `/v1`、`headers` 明文密钥、非推理模型误配 `reasoningEfforts`、悬空默认模型。
+- **桌面端与会话完整性**：只读评估桌面端 `dsh-auth-*` cookie 堆积与 16 KiB 请求头余量（HTTP 431 预警，库被独占时诚实报未知）；抽检近期会话的 zstd 容器帧、首帧与空 `tool_call` ID 链及 >50 MiB 超大会话。
+- **Shell `data-slot` 锚点观测**：浏览器回报在既有 16 KiB 与所有者围栏下，只读采集壳的 `data-slot` / `data-slot-error` 渲染与恢复台账（不采集页面文本）。
+- **持续治理闭环**：默认扫描零写盘；显式保存基线后提供四分账对比（新增 / 真修好 / 已静音非修好 / 仍未解决）、跨重启修复验回，以及必填原因的误报静音台账（静音项单独列明，不伪装成通过）。
 
 ## 提示如何分级
 
@@ -90,9 +105,15 @@ DSH 环境诊断与用户确认修复插件。安装启用后自动体检运行�
 ## 支持与验证边界
 
 - Node 声明：`^22.19.0 || >=24.0.0`；需要支持 Cordis 插件、工具与 Connection 的 DSH。能力缺失时对应入口降级，不开放匿名修复路由。
-- 本轮在 Windows x64 / Node 24.21.0 验证源码及临时 profile 内的真实 Cordis / BrowserAuth HTTP 围栏；重点契约为 DSH 0.2.1-rc.2，0.2.1-rc.4 另作回归。临时 profile 的 Host/HTTP 验证不等于完整应用或目标环境的安装验收；本次未重做 Node 22 完整回归。beta.4 的 Node 22.19.0 与 Node 24.21.0 历史基线独立保留，不冒充本版验证。
-- 保留既有 Node 22.19.0 截断 Zstd 阻写检查；本版新增 UI 分层证据与单条目启用恢复。跨机、全部 22.x、深色/窄屏视觉、真实鼠标/点击及完整 shipped preset/审批/带凭据模型 turn 仍需独立验收。
+- beta.11 已适配 macOS 应用资源根、CLI 入口、Linux XDG/macOS 应用数据目录、标准 file URL 与 POSIX 命令权限。Windows 回归和模拟分支不代表真实 macOS/Linux 通过，原生跨平台矩阵仍待独立验收。
+- 本版在 Windows x64 / Node 24.21.0 完成 59 个自动化套件（1954 通过 / 0 失败 / 0 异常）及临时 profile 内的真实 DSH 0.2.2-rc.3 Host / BrowserAuth HTTP 围栏（16/16）回归；同时保留 DSH 0.2.1-rc.2/rc.4 契约兼容与 Node 22.19.0 截断 Zstd 阻写检查，但本版未重做 Node 22、macOS/Linux、跨机及完整带凭据模型 turn 验收。真实安装、完整桌面与真人视觉须分别验收。
 - 界面与主要诊断文案为中文。缺少系统代理环境变量时不会假定其他应用的系统代理已被 Node 使用；目前不自动发现注册表、钥匙串或系统代理密码。
+
+## 模型体验与上下文开销（Model Experience）
+
+- **固定工具面与 KV Cache 友好**：本插件始终只向模型注册 2 个固定工具（`dsh_doctor`、`dsh_repair`），工具 schema 位于系统固定前缀，不会随会话轮次变化而破坏 DeepSeek 提示词缓存（KV Cache）复用。
+- **有界返回体积**：`dsh_doctor` 默认输出精简 `compact` 摘要，避免单次工具返回占用大量上下文；仅在显式请求 `format: "markdown"` / `"json"` / `"discussion"` 时输出完整明细。
+- **整机插件税自查**：在活跃宿主会话内，可通过面板「插件」页或 `/doctor tax` 只读查看当前工具定义估算 token（按 ~4 字符/token 估算）与热路径事件监听器扇出数量。
 
 ## 许可证
 
